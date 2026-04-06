@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>shoes-karte</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; margin: 0; background-color: #f8f9fa; color: #212529; }
+        .container { max-width: 1600px; margin: 20px auto; padding: 20px; background-color: #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.1); border-radius: 8px; }
+        h1 { text-align: center; color: #343a40; }
+        #search-box { width: 100%; padding: 12px; margin-bottom: 20px; border: 1px solid #ced4da; border-radius: 4px; font-size: 16px; box-sizing: border-box; }
+        .table-wrapper { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td { border: 1px solid #dee2e6; padding: 12px; text-align: left; white-space: nowrap; }
+        th { background-color: #f1f3f5; cursor: pointer; position: relative; }
+        th::after { content: ' \\2195'; position: absolute; right: 8px; opacity: 0.3; }
+        th.sort-asc::after { content: ' \\25B2'; opacity: 1; }
+        th.sort-desc::after { content: ' \\25BC'; opacity: 1; }
+        tbody tr:nth-child(even) { background-color: #f8f9fa; }
+        tbody tr:hover { background-color: #e9ecef; }
+        .error { color: #dc3545; text-align: center; padding: 20px; font-size: 18px; }
+        footer { text-align: center; margin-top: 20px; font-size: 12px; color: #6c757d; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>shoes-karte</h1>
+        <input type="text" id="search-box" placeholder="検索...">
+        <div class="table-wrapper">
+            <table id="shoes-table">
+                <thead>
+                    <tr>
+                        <th data-column="メーカー">メーカー</th>
+                        <th data-column="シリーズ/基幹モデル">シリーズ/基幹モデル</th>
+                        <th data-column="品番/バリエーション">品番/バリエーション</th>
+                        <th data-column="ヒールカウンター(硬度/5)">ヒールカウンター(硬度/5)</th>
+                        <th data-column="シャンク(有無/強度/5)">シャンク(有無/強度/5)</th>
+                        <th data-column="ドロップ(mm)">ドロップ(mm)</th>
+                        <th data-column="トゥスプリング(1-3)">トゥスプリング(1-3)</th>
+                        <th data-column="客観スペック(重量,素材,価格等)">客観スペック(重量,素材,価格等)</th>
+                        <th data-column="翔様の臨床的解釈">翔様の臨床的解釈</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- データはここに挿入されます -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <footer>
+        Project "shoes-karte" for Sho. Powered by Manus.
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const searchBox = document.getElementById('search-box');
+            const tableBody = document.querySelector('#shoes-table tbody');
+            let shoesData = [];
+            let sortState = {};
+
+            function renderTable(data) {
+                tableBody.innerHTML = '';
+                if (data.length === 0) {
+                    tableBody.innerHTML = '<tr><td colspan="9" style="text-align:center;">該当する靴はありません。</td></tr>';
+                    return;
+                }
+                data.forEach(shoe => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${shoe['メーカー'] || ''}</td>
+                        <td>${shoe['シリーズ/基幹モデル'] || ''}</td>
+                        <td>${shoe['品番/バリエーション'] || ''}</td>
+                        <td>${shoe['ヒールカウンター(硬度/5)'] || ''}</td>
+                        <td>${shoe['シャンク(有無/強度/5)'] || ''}</td>
+                        <td>${shoe['ドロップ(mm)'] || ''}</td>
+                        <td>${shoe['トゥスプリング(1-3)'] || ''}</td>
+                        <td>${shoe['客観スペック(重量,素材,価格等)'] || ''}</td>
+                        <td>${shoe['翔様の臨床的解釈'] || ''}</td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+            }
+
+            fetch('data.json')
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok ' + response.statusText);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    shoesData = data;
+                    renderTable(shoesData);
+                })
+                .catch(error => {
+                    console.error('データの読み込みに失敗しました:', error);
+                    tableBody.innerHTML = '<tr class="error"><td colspan="9">データの読み込みに失敗しました。data.jsonファイルが同じ階層にあるか確認してください。</td></tr>';
+                });
+
+            searchBox.addEventListener('input', function() {
+                const searchTerm = this.value.toLowerCase();
+                const filteredData = shoesData.filter(shoe => {
+                    return Object.values(shoe).some(value =>
+                        String(value).toLowerCase().includes(searchTerm)
+                    );
+                });
+                renderTable(filteredData);
+            });
+
+            document.querySelectorAll('#shoes-table th').forEach(header => {
+                header.addEventListener('click', function() {
+                    const column = this.dataset.column;
+                    if (!column) return;
+
+                    const currentDirection = sortState[column] || 'none';
+                    let nextDirection;
+                    if (currentDirection === 'none' || currentDirection === 'desc') {
+                        nextDirection = 'asc';
+                    } else {
+                        nextDirection = 'desc';
+                    }
+
+                    sortState = { [column]: nextDirection }; 
+
+                    document.querySelectorAll('#shoes-table th').forEach(th => {
+                        th.classList.remove('sort-asc', 'sort-desc');
+                    });
+                    this.classList.add(nextDirection === 'asc' ? 'sort-asc' : 'sort-desc');
+
+                    const sortedData = [...shoesData].sort((a, b) => {
+                        const valA = String(a[column] || '');
+                        const valB = String(b[column] || '');
+                        
+                        const comparison = valA.localeCompare(valB, undefined, { numeric: true, sensitivity: 'base' });
+                        
+                        return nextDirection === 'asc' ? comparison : -comparison;
+                    });
+                    renderTable(sortedData);
+                });
+            });
+        });
+    </script>
+</body>
+</html>
